@@ -4243,10 +4243,10 @@ function dCream(lay,g,sfc){
 /* ---- 시럽 : 표면을 타고 흐르는 윤기 나는 드리즐 + 아래로 늘어진 방울 ---- */
 function syrupGloss(lay,R,t,col){
   /* 롤 윗면 꼭대기를 부드러운 곡선으로 잇는다 — 시럽이 흘러내리는 결 */
-  const cps=[{x:lay[0].x-lay[0].w*0.54, y:lay[0].bottom-lay[0].h+4}];
-  for(let i=0;i<lay.length;i++) cps.push({x:lay[i].x, y:lay[i].bottom-lay[i].h-1.6});
+  const cps=[{x:lay[0].x-lay[0].w*0.34, y:lay[0].bottom-lay[0].h+2.0}];
+  for(let i=0;i<lay.length;i++) cps.push({x:lay[i].x, y:lay[i].bottom-lay[i].h-1.2});
   const lastR=lay[lay.length-1];
-  cps.push({x:lastR.x+lastR.w*0.54, y:lastR.bottom-lastR.h+4});
+  cps.push({x:lastR.x+lastR.w*0.34, y:lastR.bottom-lastR.h+2.0});
   const xs=[],ys=[],rad=[];
   const P=[cps[0]].concat(cps,[cps[cps.length-1]]);
   for(let i=1;i<P.length-2;i++){
