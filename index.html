@@ -709,6 +709,16 @@ header{position:relative;z-index:2;flex:0 0 auto;height:40px;display:flex;align-
 .rkRefresh{background:none;border:0;color:#a98aa2;font-size:10.5px;font-weight:900;text-decoration:underline;
   text-underline-offset:2px;cursor:pointer;padding:4px 6px;font-family:inherit}
 .rkEmpty{text-align:center;font-size:11.5px;font-weight:800;color:#8a5e86;padding:16px 6px;line-height:1.55}
+/* 랭킹 안전장치 : 닉네임 차단 · 신고 */
+.rkBlock,.rkReport{flex:0 0 auto;width:20px;height:20px;border-radius:7px;padding:0;cursor:pointer;font-family:inherit;
+  font-size:10px;line-height:1;display:grid;place-items:center;color:#8a5e86;
+  background:rgba(255,255,255,.95);border:1px solid rgba(205,145,185,.45)}
+.rkBlock:active,.rkReport:active{transform:scale(.92)}
+.rkSafe{font-size:9px;font-weight:800;color:#8a5e86;text-align:center;line-height:1.45;padding:9px 4px 0;
+  border-top:1px dashed rgba(205,145,185,.45);margin-top:9px}
+.rkSafe b{color:#c0206c;font-weight:900}
+.nkSafe{margin:9px 2px 0;font-size:10.5px;font-weight:800;color:#8a4b7d;text-align:center;line-height:1.4}
+.nkSafe b{color:#c0206c}
 
 /* 좁은 화면(헤더 한 줄 유지) */
 @media (max-width:384px){
@@ -838,7 +848,10 @@ header{position:relative;z-index:2;flex:0 0 auto;height:40px;display:flex;align-
     </div>
     <div class="rkList" id="rankList"></div>
     <div class="rkStatus" id="rkStatus">● 랭킹 불러오는 중…</div>
-    <div class="rkFoot"><button class="rkRefresh" id="rkRefresh" type="button">지금 새로고침</button></div>
+    <div class="rkSafe">이름·기록은 주간 랭킹에 모두에게 보여요.<br>
+      부적절한 이름은 <b>⛔</b>로 숨기고, 신고·삭제 요청은 <b>flightchu00@gmail.com</b></div>
+    <div class="rkFoot"><button class="rkRefresh" id="rkRefresh" type="button">지금 새로고침</button>
+      <button class="rkReset" id="rkDelete" type="button">내 기록 삭제</button></div>
   </div>
 </div>
 
@@ -852,6 +865,8 @@ header{position:relative;z-index:2;flex:0 0 auto;height:40px;display:flex;align-
       <input id="nkInput" class="nkInput" type="text" maxlength="10" placeholder="예: 달콤한 토끼" autocomplete="off" enterkeyhint="done">
     </div>
     <p class="nkErr" id="nkErr" hidden>예쁜 닉네임을 사용해 주세요!</p>
+    <p class="nkSafe">실명·전화번호 같은 개인정보는 쓰지 마세요.<br>
+      이름·기록 삭제는 <b>flightchu00@gmail.com</b></p>
     <button class="nkDice" id="nkDice" type="button">🎲 다른 이름 추천</button>
     <button class="nkSave" id="nkSave" type="button">이 이름으로 시작!</button>
     <button class="nkLater" id="nkLater" type="button" hidden>나중에 할게요</button>
@@ -902,7 +917,7 @@ header{position:relative;z-index:2;flex:0 0 auto;height:40px;display:flex;align-
 <script>'use strict';
 (function(){
 /* ============================================================
-   🎀 샤샤네 철판아이스크림  v7 - 100점제 · 복잡한 주문서
+   🎀 샤샤네 철판아이스크림  v8 - 100점제 · 복잡한 주문서 · 효과음/음소거 · 20판마다 어린이 전면광고
    단일 HTML / Canvas 2D / Web Audio API
    ============================================================ */
 const TAU=Math.PI*2;
@@ -1110,8 +1125,69 @@ const AudioKit={
     this.noise(0.10,{freq:4600,q:0.9,gain:0.02,type:'highpass',delay:0.02}); },
   curtain(){ this.noise(0.32,{freq:700,q:0.6,gain:0.05,type:'bandpass',slide:3200});
     this.tone(1318.5,0.16,{type:'sine',gain:0.05,delay:0.02}); },
-  ui(){ this.tone(520,0.07,{type:'triangle',gain:0.07,slide:700}); }
+  ui(){ this.tone(520,0.07,{type:'triangle',gain:0.07,slide:700}); },
+  /* 만점(주문서와 완전히 똑같음) 팡파레 */
+  fanfare(){ [784,988,1175,1568].forEach((f,i)=>this.tone(f,0.22,{type:'triangle',gain:0.07,delay:i*0.085}));
+    this.tone(2093,0.5,{type:'sine',gain:0.05,delay:0.36});
+    this.noise(0.42,{freq:6200,q:0.7,gain:0.024,type:'highpass',delay:0.30}); }
 };
+
+/* ---------------- 광고 (AdMob · 어린이 대상 전용) ----------------
+   · 20판마다 전면광고 1회 (기기별 로컬 카운터)
+   · 어린이 대상 앱이므로 광고 요청은 언제나 아동용 설정으로만 보낸다:
+       tagForChildDirectedTreatment: true  (COPPA · 만 13세 미만 대상 앱)
+       tagForUnderAgeOfConsent: true       (EEA 미성년자 보호)
+       maxAdContentRating: 'G'             (전체 이용가 광고만)
+       npa: true                           (비개인화 광고 — 맞춤/행태 타게팅 없음)
+   · 앱 래퍼(안드로이드)는 window.ShashaAds 브리지를 주입하거나
+     Capacitor AdMob 플러그인(window.Capacitor.Plugins.AdMob)을 쓴다.
+   · 브리지가 없는 웹(PWA)에서는 광고 없이 조용히 넘어간다. */
+const AD={
+  EVERY:20, ID:'ca-app-pub-1582541471294308/8331598659', KEY:'sasane.adRounds',
+  CFG:{maxAdContentRating:'G',tagForChildDirectedTreatment:true,tagForUnderAgeOfConsent:true},
+  rounds:0, pending:false, showing:false, lastError:'',
+  load(){ try{ this.rounds=Math.max(0,parseInt(localStorage.getItem(this.KEY),10)||0); }catch(e){ this.rounds=0; } },
+  save(){ try{ localStorage.setItem(this.KEY,String(this.rounds)); }catch(e){} },
+  bridge(){
+    if(window.ShashaAds&&typeof window.ShashaAds.showInterstitial==='function')
+      return {configure:(o)=>(window.ShashaAds.configure?window.ShashaAds.configure(o):Promise.resolve()),
+              showInterstitial:(o)=>window.ShashaAds.showInterstitial(o)};
+    const P=window.Capacitor&&window.Capacitor.Plugins&&window.Capacitor.Plugins.AdMob;
+    if(P){
+      const ready=(async()=>{ try{ if(P.initialize) await P.initialize({}); }catch(e){} })();
+      return {
+        configure:(o)=>ready.then(()=>P.setRequestConfiguration?P.setRequestConfiguration(o):null).catch(()=>{}),
+        showInterstitial:(o)=>ready.then(()=>P.showInterstitial(o))
+      };
+    }
+    return null;
+  },
+  async init(){
+    const b=this.bridge(); if(!b) return false;
+    try{ if(b.configure) await b.configure(this.CFG); return true; }
+    catch(e){ this.lastError=String(e&&e.message||e); return false; }
+  },
+  /* 한 판이 끝날 때마다 호출 — 20판마다 광고 예약 */
+  completeRound(){
+    this.rounds+=1; this.save();
+    if(this.rounds%this.EVERY===0) this.pending=true;
+    return this.pending;
+  },
+  /* 결과 화면을 떠날 때 호출 — 예약된 광고가 있으면 1회 노출 */
+  async showIfPending(){
+    if(!this.pending||this.showing) return false;
+    const b=this.bridge();
+    if(!b){ this.pending=false; return false; }        /* 웹 : 광고 없음 */
+    this.showing=true;
+    try{
+      if(b.configure) await b.configure(this.CFG);     /* 아동용 설정 재확인 */
+      await b.showInterstitial({adId:this.ID,npa:true,isTesting:false});
+    }catch(e){ this.lastError=String(e&&e.message||e); }
+    finally{ this.showing=false; this.pending=false; }
+    return true;
+  }
+};
+AD.load();
 
 /* ---------------- canvas & state ---------------- */
 const cv=$('#cv'), ctx=cv.getContext('2d');
@@ -5236,6 +5312,9 @@ function updateToolBadge(){
    - player_id(UUID)로 같은 닉네임이어도 내 점수만 정확히 누적
    - 주간 기준 : KST 월요일 00:00 ~ 일요일 23:59 (week_key = 월요일 날짜)
    ============================================================ */
+/* 앱(.aab) 빌드에서는 true — 온라인 랭킹·서버 전송을 끄고 기기 안 기록만 남긴다.
+   (어린이 대상 앱이라 닉네임·점수를 외부로 보내지 않게 하는 스위치. 웹/PWA는 false 그대로) */
+const APP_MODE=false;
 const SB_URL='https://wthhetsaooaashdedksd.supabase.co';
 const SB_KEY='sb_publishable_8ZQpMVJV1nciknqz7c733A_j_UTxZD0';
 const SB_TABLE='/rest/v1/shasha_weekly_scores';
@@ -5407,10 +5486,12 @@ function sbFetch(path,opt){
   return fetch(SB_URL+path,o);
 }
 function scheduleSync(delay){
+  if(APP_MODE) return;                 /* 앱 빌드 : 서버 전송 없음 */
   clearTimeout(syncTimer);
   syncTimer=setTimeout(()=>{ syncNow(); }, delay==null?900:delay);
 }
 async function syncNow(){
+  if(APP_MODE) return false;           /* 앱 빌드 : 온라인 동기화 없음 */
   if(!W.nick) return false;
   if(W.syncing){ W.again=true; return false; }
   W.syncing=true; updateSyncUI();
@@ -5433,6 +5514,7 @@ async function syncNow(){
 async function refreshBoard(){
   const info=weekInfo();
   if(info.wk!==W.week) loadWeek();
+  if(APP_MODE){ W.rows=[]; W.online=null; W.rank=0; updateSyncUI(); renderBoard(); return W.rows; }
   try{
     const q=SB_TABLE+'?select=player_id,nickname,coins,plays,updated_at'
       +'&week_key=eq.'+encodeURIComponent(W.week)
@@ -5467,7 +5549,10 @@ async function refreshBoard(){
 /* ---------- 화면 그리기 ---------- */
 function updateSyncUI(){
   const st=$('#rkStatus');
-  if(st){
+  if(APP_MODE){
+    if(st){ st.textContent='● 이 기기에 저장됨 · 가족 기록'; st.className='rkStatus live'; }
+  }
+  else if(st){
     if(!W.nick){ st.textContent='닉네임을 정하면 랭킹에 올라가요'; st.className='rkStatus'; }
     else if(W.syncing){ st.textContent='⏳ 점수 올리는 중…'; st.className='rkStatus'; }
     else if(W.online===false){ st.textContent='🔌 오프라인 — 이번 주 점수는 기기에 저장돼요'; st.className='rkStatus off'; }
@@ -5483,17 +5568,55 @@ function updateSyncUI(){
   if(mc) mc.textContent=fmtCoin(W.coins)+'코인';
   if(mp) mp.textContent='이번 주 '+W.plays+'판';
   if(md) md.textContent=ddayText(info.dday);
-  if(mr) mr.textContent=W.rank?('내 순위 '+W.rank+'등'):(W.coins>0?'내 순위 집계 중…':'내 순위 —');
+  if(mr) mr.textContent=APP_MODE?(W.coins>0?'이 기기 최고 기록':'아직 기록 —'):(W.rank?('내 순위 '+W.rank+'등'):(W.coins>0?'내 순위 집계 중…':'내 순위 —'));
   const rkEl=$('#rRank');
-  if(rkEl) rkEl.textContent='🏆 이번 주 내 순위: '+(W.rank?W.rank+'등':'—')+' ('+fmtCoin(W.coins)+'코인)';
+  if(rkEl) rkEl.textContent=APP_MODE
+    ? ('🏆 이번 주 내 기록: '+fmtCoin(W.coins)+'코인')
+    : ('🏆 이번 주 내 순위: '+(W.rank?W.rank+'등':'—')+' ('+fmtCoin(W.coins)+'코인)');
+}
+/* ---------- 랭킹 안전장치 : 닉네임 차단 · 신고 · 내 기록 삭제 ---------- */
+const BLOCK_KEY='sasane.blocked';
+function blockedList(){
+  try{ const a=JSON.parse(localStorage.getItem(BLOCK_KEY)||'[]'); return Array.isArray(a)?a:[]; }catch(e){ return []; }
+}
+function isBlocked(n){ return !!n && blockedList().indexOf(n)>=0; }
+function blockNick(n){
+  if(!n) return false;
+  const a=blockedList();
+  if(a.indexOf(n)<0){ a.push(n); try{ localStorage.setItem(BLOCK_KEY,JSON.stringify(a.slice(-200))); }catch(e){} }
+  return true;
+}
+function reportNick(n){
+  const msg='부적절한 닉네임 신고 : '+(n||'');
+  try{ if(navigator.clipboard&&navigator.clipboard.writeText) navigator.clipboard.writeText(msg).catch(()=>{}); }catch(e){}
+  showTip('신고 내용을 복사했어요. flightchu00@gmail.com 으로 보내 주세요',3600);
+}
+async function deleteMyRecord(){
+  if(!confirm('내 닉네임과 기록을 삭제할까요? 이번 주 랭킹과 기기 기록이 지워져요.')) return false;
+  try{ await sbFetch(SB_TABLE+'?player_id=eq.'+encodeURIComponent(PID),{method:'DELETE'}); }catch(e){}
+  try{ localStorage.removeItem(WEEK_KEY); localStorage.removeItem(NICK_KEY); }catch(e){}
+  W.nick=''; W.coins=0; W.plays=0; W.rank=0; W.rows=[]; W.dirty=false; W.online=null;
+  saveWeek(); S.coins=0; updateHud(); renderNickUI(); renderBoard();
+  showTip('이 기기 기록을 지웠어요. 랭킹 기록 삭제는 flightchu00@gmail.com 으로 요청해 주세요',4200);
+  return true;
 }
 function renderBoard(){
   const box=$('#rankList'); if(!box) return;
   const info=weekInfo();
   const sub=$('#rkSub');
-  if(sub) sub.textContent='이번 주 '+info.label+' · TOP 50';
+  if(sub) sub.textContent=APP_MODE?('이번 주 '+info.label+' · 기기 안 기록'):('이번 주 '+info.label+' · TOP 50');
   box.innerHTML='';
-  const list=(W.rows&&W.rows.length)?W.rows.slice():[];
+  if(APP_MODE){
+    /* 앱 빌드 : 다른 사람 기록을 불러오지 않고, 이 기기의 이번 주 기록만 보여 준다 */
+    const e=document.createElement('div');
+    e.className='rkEmpty';
+    e.innerHTML=(W.coins>0)
+      ? ('이 기기 기록이에요.<br>이번 주 <b>'+fmtCoin(W.coins)+'코인</b> · '+W.plays+'판 🍨')
+      : '아직 이번 주 기록이 없어요.<br>한 잔 만들면 여기에 기록돼요 🍨';
+    box.appendChild(e);
+    return;
+  }
+  const list=(W.rows&&W.rows.length)?W.rows.filter(p=>!isBlocked(p.nickname)).slice():[];
   if(!list.length){
     const e=document.createElement('div');
     e.className='rkEmpty';
@@ -5520,6 +5643,17 @@ function renderBoard(){
     coin.appendChild(cb); coin.appendChild(cs);
     const pl=document.createElement('span'); pl.className='rkPlays'; pl.textContent=(parseInt(p.plays,10)||0)+'판';
     row.appendChild(pos); row.appendChild(who); row.appendChild(coin); row.appendChild(pl);
+    /* 다른 사람 닉네임은 차단(숨기기) · 신고 가능 */
+    if(p.player_id!==PID){
+      const bb=document.createElement('button'); bb.className='rkBlock'; bb.type='button'; bb.textContent='⛔';
+      bb.setAttribute('aria-label',(p.nickname||'')+' 닉네임 차단');
+      bb.addEventListener('click',ev=>{ ev.stopPropagation(); blockNick(p.nickname); AudioKit.ui(); renderBoard(); showTip('이 이름을 숨겼어요',1800); });
+      row.appendChild(bb);
+      const rb=document.createElement('button'); rb.className='rkReport'; rb.type='button'; rb.textContent='✉️';
+      rb.setAttribute('aria-label',(p.nickname||'')+' 신고');
+      rb.addEventListener('click',ev=>{ ev.stopPropagation(); reportNick(p.nickname); });
+      row.appendChild(rb);
+    }
     box.appendChild(row);
   });
   /* TOP 50 밖이면 내 기록을 마지막에 한 줄 더 */
@@ -5542,22 +5676,24 @@ function renderBoard(){
   }
 }
 function renderNickUI(){
-  const nm=W.nick||'닉네임 정하기';
-  const emo=W.nick?nickEmojiFor(W.nick):'🍨';
+  const nm=APP_MODE?'내 기록':(W.nick||'닉네임 정하기');
+  const emo=APP_MODE?'🍨':(W.nick?nickEmojiFor(W.nick):'🍨');
   const pill=$('#playerChip');
   if(pill){
     const pe=pill.querySelector('.pe'), pn=pill.querySelector('.pn');
     if(pe) pe.textContent=emo;
     if(pn) pn.textContent=nm;
-    pill.title=W.nick?(W.nick+' · 이번 주 '+fmtCoin(W.coins)+'코인'):'닉네임을 정해 주세요';
-    pill.setAttribute('aria-label',(W.nick?W.nick+' 닉네임 · ':'')+'닉네임 바꾸기');
+    pill.title=APP_MODE?('이번 주 '+fmtCoin(W.coins)+'코인 · '+W.plays+'판'):(W.nick?(W.nick+' · 이번 주 '+fmtCoin(W.coins)+'코인'):'닉네임을 정해 주세요');
+    pill.setAttribute('aria-label',APP_MODE?'이번 주 내 기록 보기':((W.nick?W.nick+' 닉네임 · ':'')+'닉네임 바꾸기'));
   }
   const sn=$('#startNickName'); if(sn) sn.textContent=nm;
   const se=$('#startNickEmoji'); if(se) se.textContent=emo;
   const note=$('#startWeekNote');
   if(note) note.innerHTML='이번 주 <b>'+fmtCoin(W.coins)+'코인</b> · '+ddayText(weekInfo().dday);
   const rk=$('#rRank');
-  if(rk) rk.textContent='🏆 이번 주 내 순위: '+(W.rank?W.rank+'등':'—')+' ('+fmtCoin(W.coins)+'코인)';
+  if(rk) rk.textContent=APP_MODE
+    ? ('🏆 이번 주 내 기록: '+fmtCoin(W.coins)+'코인')
+    : ('🏆 이번 주 내 순위: '+(W.rank?W.rank+'등':'—')+' ('+fmtCoin(W.coins)+'코인)');
   updateSyncUI();
 }
 
@@ -5600,9 +5736,11 @@ function trySaveNick(){
 function showRank(){
   renderBoard(); updateSyncUI();
   $('#rankScreen').classList.add('show');
-  refreshBoard();
-  clearInterval(boardTimer);
-  boardTimer=setInterval(()=>{ if($('#rankScreen').classList.contains('show')) refreshBoard(); },20000);
+  if(!APP_MODE){
+    refreshBoard();
+    clearInterval(boardTimer);
+    boardTimer=setInterval(()=>{ if($('#rankScreen').classList.contains('show')) refreshBoard(); },20000);
+  }
 }
 function hideOverlay(sel){ const o=$(sel); if(o) o.classList.remove('show'); }
 function updateHud(){
@@ -6115,6 +6253,7 @@ function resetRound(){
 }
 function startGame(mode){
   AudioKit.init();
+  AD.init();          /* 네이티브 앱이면 아동용 광고 설정을 미리 걸어 둔다 */
   S.mode=mode;
   S.recipe=(mode==='order')?pickRecipe():null;
   el.start.classList.remove('show');
@@ -6657,6 +6796,7 @@ function computeResult(){
   /* 코인도 100점제에 맞춰 : 별 10코인씩 + 만점 보너스 20코인 */
   S.lastCoins=S.stars*10+(S.stars===5?15:0)+(S.orderPerfect?20:0);
   addWeekly(S.lastCoins);   /* 이 판 코인을 이번 주 점수에 합산 → 서버 동기화 */
+  AD.completeRound();       /* 20판마다 어린이 전면광고 예약 */
   updateHud();
   S.qChop=chopQ; S.qSpread=spreadQ; S.qRoll=rollQ;
   S.resultNote=note;
@@ -6725,7 +6865,8 @@ function finishCup(){
     return;
   }
   computeResult();
-  AudioKit.ding(); flash(0.45);
+  if(S.diffCount===0) AudioKit.fanfare(); else AudioKit.ding();
+  flash(0.45);
   showResult();
 }
 function confetti(){
@@ -6899,7 +7040,7 @@ function init(){
   const rankBtn=$('#rankBtn');
   if(rankBtn) rankBtn.addEventListener('click',()=>{ AudioKit.init(); AudioKit.ui(); showRank(); });
   const pillBtn=$('#playerChip');
-  if(pillBtn) pillBtn.addEventListener('click',()=>{ AudioKit.init(); AudioKit.ui(); openNick(W.nick?'edit':'first'); });
+  if(pillBtn) pillBtn.addEventListener('click',()=>{ AudioKit.init(); AudioKit.ui(); if(APP_MODE) showRank(); else openNick(W.nick?'edit':'first'); });
   const startRankBtn=$('#startRankBtn');
   if(startRankBtn) startRankBtn.addEventListener('click',()=>{ AudioKit.init(); AudioKit.ui(); showRank(); });
   const startNickEdit=$('#startNickEdit');
@@ -6910,6 +7051,8 @@ function init(){
   if(rkCloseBtn) rkCloseBtn.addEventListener('click',()=>{ AudioKit.ui(); hideOverlay('#rankScreen'); clearInterval(boardTimer); });
   const rkRefreshBtn=$('#rkRefresh');
   if(rkRefreshBtn) rkRefreshBtn.addEventListener('click',()=>{ AudioKit.ui(); if(W.dirty) syncNow(); else refreshBoard(); });
+  const rkDeleteBtn=$('#rkDelete');
+  if(rkDeleteBtn) rkDeleteBtn.addEventListener('click',()=>{ AudioKit.ui(); deleteMyRecord(); });
   const nkDiceBtn=$('#nkDice');
   if(nkDiceBtn) nkDiceBtn.addEventListener('click',()=>{
     AudioKit.init(); AudioKit.ui();
@@ -6954,17 +7097,18 @@ function init(){
     if(document.visibilityState!=='hidden'&&W.nick){ if(W.dirty) syncNow(); else if(!W.rows.length) refreshBoard(); }
   });
   /* 첫 접속 : 닉네임 정하기 / 기존 코인 이어받기 안내 */
-  if(!W.nick){
+  if(!APP_MODE&&!W.nick){
     setTimeout(()=>{ openNick('first'); },320);
   }else{
     if(W.carry>0) setTimeout(()=>{ showTip('이전에 모은 '+fmtCoin(W.carry)+'코인을 이번 주 점수로 이어받았어요!',3200); },1500);
-    if(W.dirty) scheduleSync(400); else refreshBoard();
+    if(!APP_MODE){ if(W.dirty) scheduleSync(400); else refreshBoard(); }
   }
   el.next.addEventListener('click',()=>{
     if(S.step===1&&S.base&&S.tops.length){ AudioKit.ui(); flash(0.3); goStep(2); }
     else if(S.step===6) finishCup();
   });
-  $('#againBtn').addEventListener('click',()=>{
+  $('#againBtn').addEventListener('click',async()=>{
+    await AD.showIfPending();      /* 20판마다 전면광고 (어린이·비개인화) */
     el.result.classList.remove('show');
     resetRound();
   });
@@ -6973,7 +7117,8 @@ function init(){
     el.start.classList.add('show');
     AudioKit.ui();
   });
-  $('#nextBtn2').addEventListener('click',()=>{
+  $('#nextBtn2').addEventListener('click',async()=>{
+    await AD.showIfPending();      /* 20판마다 전면광고 (어린이·비개인화) */
     el.result.classList.remove('show');
     if(S.mode==='order') S.recipe=pickRecipe(); else S.recipe=null;
     introActive=true; pendingTip=null;
@@ -7043,6 +7188,9 @@ function init(){
       diffs:(S.diffs||[]).map(d=>d.txt),coins:S.lastCoins,perfect:!!S.orderPerfect}; },
     me(){ return {pid:PID, nick:W.nick, week:W.week, coins:W.coins, plays:W.plays, dirty:W.dirty,
       online:W.online, rank:W.rank, rows:W.rows.length, err:W.err}; },
+    ads(){ return {rounds:AD.rounds, every:AD.EVERY, pending:AD.pending, showing:AD.showing,
+      id:AD.ID, cfg:Object.assign({},AD.CFG), bridge:!!AD.bridge(), err:AD.lastError}; },
+    adReset(n){ AD.rounds=Math.max(0,parseInt(n,10)||0); AD.pending=false; AD.save(); return AD.rounds; },
     setNick(n){ return setNickname(n); },
     nickCheck(n){ return nickCheck(n); },
     sugg(){ return randomNick(); },
@@ -7059,6 +7207,11 @@ function init(){
         rows:[].map.call(document.querySelectorAll('#rankList .rkRow'),r=>r.innerText.replace(/\s+/g,' ').trim())};
     },
     rankOpen(){ showRank(); return true; },
+    rankDemo(){    /* 테스트용 : 랭킹 목록에 예시 행을 채움 */
+      W.rows=[{player_id:'demo1',nickname:'달콤한 토끼',coins:320,plays:9},
+              {player_id:'demo2',nickname:'체리 요정',coins:210,plays:7},
+              {player_id:PID,nickname:W.nick||'나',coins:W.coins,plays:W.plays}];
+      W.online=true; if(!W.nick) W.nick='나'; W.rank=3; renderBoard(); updateSyncUI(); return W.rows.length; },
     rankClose(){ hideOverlay('#rankScreen'); clearInterval(boardTimer); return true; },
     nickOpen(){ openNick(W.nick?'edit':'first'); return true; },
     introSnap(phase){ return introSnap(phase); },
